@@ -1,0 +1,36 @@
+# Redraws the activity picture every day. It goes on its own "stats" branch, which holds one
+# commit that is replaced each time, so the main branch history stays yours alone.
+name: Activity picture
+
+on:
+  schedule:
+    - cron: '20 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/**', '.github/workflows/activity.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: activity
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/activity.mjs "$GITHUB_REPOSITORY_OWNER" "$RUNNER_TEMP/out"
+      - name: Publish to the stats branch
+        run: |
+          git switch --orphan stats
+          cp "$RUNNER_TEMP"/out/*.svg .
+          git add ./*.svg
+          git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m 'Update activity picture'
+          git push --force origin stats
